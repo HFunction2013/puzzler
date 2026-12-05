@@ -133,8 +133,7 @@ pub unsafe extern "C" fn puzzler_solve(
     let options = solve::SolveOptions {
         max_solutions: (max_solutions > 0).then_some(max_solutions as usize),
         node_limit: (node_limit > 0).then_some(node_limit),
-        time_limit: (time_limit_secs > 0.0)
-            .then(|| Duration::from_secs_f64(time_limit_secs)),
+        time_limit: (time_limit_secs > 0.0).then(|| Duration::from_secs_f64(time_limit_secs)),
         dedupe: dedupe != 0,
     };
 
