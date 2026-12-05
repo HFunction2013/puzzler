@@ -219,7 +219,11 @@ pub unsafe extern "C" fn puzzler_solve_locked(
     let board_width = parsed.puzzle.board.width;
     let mut requests = Vec::with_capacity(locked_inputs.len());
     for entry in locked_inputs {
-        let Some(piece_index) = parsed.puzzle.pieces.iter().position(|piece| piece.id == entry.piece)
+        let Some(piece_index) = parsed
+            .puzzle
+            .pieces
+            .iter()
+            .position(|piece| piece.id == entry.piece)
         else {
             return PuzzlerFfiResult {
                 status: -1,
@@ -276,7 +280,7 @@ fn parse_locked(locked_json: *const c_char) -> Result<Vec<LockedInput>, String> 
     if locked_json.is_null() {
         return Ok(Vec::new());
     }
-    let text = CStr::from_ptr(locked_json)
+    let text = unsafe { CStr::from_ptr(locked_json) }
         .to_str()
         .map_err(|error| error.to_string())?;
     if text.trim().is_empty() {

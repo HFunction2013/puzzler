@@ -588,7 +588,10 @@ pub fn solve_with_locked(
 
     for request in locked {
         let Some(piece) = puzzle.pieces.get(request.piece_index) else {
-            return Err(format!("locked piece index {} is out of range", request.piece_index));
+            return Err(format!(
+                "locked piece index {} is out of range",
+                request.piece_index
+            ));
         };
         let mut target = BitSet::new(n);
         for &cell in &request.cells {
@@ -817,12 +820,12 @@ pub fn solve_with_locked(
         truncated,
     };
 
-    SolveResult {
+    Ok(SolveResult {
         solutions: all_solutions,
         placements: placements_info,
         stats,
         symmetry_group,
-    }
+    })
 }
 
 /// Recomputes the canonical label grid for a solution (used when merging
@@ -1066,7 +1069,8 @@ puzzle:
     }
 
     #[test]
-    fn honors_the_solution_limit() {        let text = r###"
+    fn honors_the_solution_limit() {
+        let text = r###"
 puzzle:
   board_shape: "rectangle{4,3}"
   can_rotate: true
