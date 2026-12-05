@@ -62,6 +62,11 @@ jobs:
           NAME="puzzler-${VERSION}-${{ matrix.target }}"
           mkdir -p "dist/${NAME}"
           cp "target/${{ matrix.target }}/release/puzzler" "dist/${NAME}/"
+          if [[ "${{ matrix.target }}" == *apple* ]]; then
+            cp "target/${{ matrix.target }}/release/libpuzzler.dylib" "dist/${NAME}/"
+          else
+            cp "target/${{ matrix.target }}/release/libpuzzler.so" "dist/${NAME}/"
+          fi
           cp README.md LICENSE "dist/${NAME}/"
           tar -C dist -czf "dist/${NAME}.tar.gz" "${NAME}"
           ls -lh dist
@@ -73,6 +78,7 @@ jobs:
           $name = "puzzler-$env:VERSION-${{ matrix.target }}"
           New-Item -ItemType Directory -Path "dist/$name" -Force | Out-Null
           Copy-Item "target/${{ matrix.target }}/release/puzzler.exe" "dist/$name/"
+          Copy-Item "target/${{ matrix.target }}/release/puzzler.dll" "dist/$name/"
           Copy-Item "README.md", "LICENSE" "dist/$name/"
           Compress-Archive -Path "dist/$name/*" -DestinationPath "dist/$name.zip"
           Get-ChildItem dist

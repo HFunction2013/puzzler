@@ -32,8 +32,21 @@ puzzler puzzle.pzle
 
 A cross-platform desktop front-end lives in
 [puzzler-gui](https://github.com/HFunction2013/puzzler-gui): a visual `.pzle`
-editor, one-click solving and a solution browser. The GUI bundles this
-command-line solver in its release archives.
+editor, one-click solving and a solution browser. The GUI bundles this solver
+in its release archives.
+
+## Shared library
+
+The crate also builds a C-ABI shared library for embedders such as the GUI:
+
+- Linux: `libpuzzler.so`
+- macOS: `libpuzzler.dylib`
+- Windows: `puzzler.dll`
+
+Exported entry points are `puzzler_validate`, `puzzler_solve`, and
+`puzzler_free_string`. Solve/validate results return a status code, a UTF-8
+JSON report or error string, and any returned string must be released with
+`puzzler_free_string`.
 
 ## Install
 

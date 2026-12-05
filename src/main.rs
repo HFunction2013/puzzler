@@ -1,11 +1,4 @@
-mod bitset;
-mod cli;
-mod geom;
-mod json;
-mod model;
-mod parse;
-mod render;
-mod solve;
+use puzzler::cli;
 
 /// On Windows 10+, enable ANSI escape-code processing in the console so
 /// that colour output works in cmd.exe and the legacy conhost.

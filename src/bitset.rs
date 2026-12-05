@@ -83,9 +83,9 @@ impl BitSet {
     #[inline]
     #[allow(dead_code)]
     pub fn first_set(&self) -> Option<usize> {
-        for i in 0..self.len {
-            if self.words[i] != 0 {
-                return Some(i * 64 + self.words[i].trailing_zeros() as usize);
+        for (i, word) in self.words.iter().enumerate().take(self.len) {
+            if *word != 0 {
+                return Some(i * 64 + word.trailing_zeros() as usize);
             }
         }
         None
@@ -94,8 +94,8 @@ impl BitSet {
     /// Collects the set bit indices in ascending order.
     pub fn indices(&self) -> Vec<u32> {
         let mut out = Vec::with_capacity(self.count() as usize);
-        for i in 0..self.len {
-            let mut w = self.words[i];
+        for (i, word) in self.words.iter().enumerate().take(self.len) {
+            let mut w = *word;
             while w != 0 {
                 let bit = w.trailing_zeros() as usize;
                 out.push((i * 64 + bit) as u32);

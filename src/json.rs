@@ -158,6 +158,18 @@ pub fn build_report(puzzle: &Puzzle, result: &SolveResult) -> Report {
     }
 }
 
+pub fn report_to_string(report: &Report, compress: bool) -> io::Result<String> {
+    let mut buffer = Vec::new();
+    if compress {
+        serde_json::to_writer(&mut buffer, report)?;
+    } else {
+        serde_json::to_writer_pretty(&mut buffer, report)?;
+    }
+
+    buffer.push(b'\n');
+    Ok(String::from_utf8_lossy(&buffer).into_owned())
+}
+
 pub fn write_to_file(
     path: &Path,
     puzzle: &Puzzle,
@@ -167,11 +179,7 @@ pub fn write_to_file(
     let file = File::create(path)?;
     let mut writer = BufWriter::new(file);
     let report = build_report(puzzle, result);
-    if compress {
-        serde_json::to_writer(&mut writer, &report)?;
-    } else {
-        serde_json::to_writer_pretty(&mut writer, &report)?;
-    }
-    writer.write_all(b"\n")?;
+    let text = report_to_string(&report, compress)?;
+    writer.write_all(text.as_bytes())?;
     writer.flush()
 }
