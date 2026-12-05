@@ -43,10 +43,13 @@ The crate also builds a C-ABI shared library for embedders such as the GUI:
 - macOS: `libpuzzler.dylib`
 - Windows: `puzzler.dll`
 
-Exported entry points are `puzzler_validate`, `puzzler_solve`, and
-`puzzler_free_string`. Solve/validate results return a status code, a UTF-8
-JSON report or error string, and any returned string must be released with
-`puzzler_free_string`.
+Exported entry points are `puzzler_validate`, `puzzler_solve`,
+`puzzler_solve_locked`, and `puzzler_free_string`. Solve/validate results
+return a status code, a UTF-8 JSON report or error string, and any returned
+string must be released with `puzzler_free_string`. `puzzler_solve_locked`
+accepts a JSON array of pre-placed pieces (`piece` id plus `[column, row]`
+cells) that the search keeps fixed while testing whether the remaining board
+can be completed.
 
 ## Install
 

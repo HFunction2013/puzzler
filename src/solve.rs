@@ -68,6 +68,15 @@ pub struct SolveResult {
     pub symmetry_group: usize,
 }
 
+/// A pre-placed piece that the search must keep fixed.
+#[derive(Clone, Debug)]
+pub struct LockedRequest {
+    /// Index into `puzzle.pieces`.
+    pub piece_index: usize,
+    /// Board cell indices covered by the locked placement.
+    pub cells: Vec<u32>,
+}
+
 struct Placement {
     piece: u16,
     mask: BitSet,
@@ -88,6 +97,7 @@ struct Shared {
     all_use: bool,
     syms: Vec<Vec<u32>>,
     opts: SolveOptions,
+    occupied_init: BitSet,
 }
 
 /// Per-thread mutable search state.
@@ -165,7 +175,7 @@ impl WorkQueue {
 impl Worker {
     fn new(shared: &Shared) -> Self {
         Self {
-            occupied: BitSet::new(shared.n),
+            occupied: shared.occupied_init.clone(),
             counts: shared.counts_init.clone(),
             remaining_cells: shared.remaining_cells_init,
             stack: Vec::with_capacity(shared.areas.len() * 2),
@@ -480,6 +490,27 @@ impl Worker {
 }
 
 pub fn solve(puzzle: &Puzzle, opts: &SolveOptions) -> SolveResult {
+    match solve_with_locked(puzzle, &[], opts) {
+        Ok(result) => result,
+        Err(_) => SolveResult {
+            solutions: Vec::new(),
+            placements: Vec::new(),
+            stats: SolveStats::default(),
+            symmetry_group: 1,
+        },
+    }
+}
+
+/// Solve the puzzle while keeping the requested placements fixed.
+///
+/// Returns an error when a locked placement cannot be matched to an existing
+/// orientation of its piece, overlaps another locked placement, or exceeds the
+/// available copy count.
+pub fn solve_with_locked(
+    puzzle: &Puzzle,
+    locked: &[LockedRequest],
+    opts: &SolveOptions,
+) -> Result<SolveResult, String> {
     let started = Instant::now();
     let width = puzzle.board.width;
     let height = puzzle.board.height;
@@ -550,7 +581,42 @@ pub fn solve(puzzle: &Puzzle, opts: &SolveOptions) -> SolveResult {
         class_of.push(class);
     }
 
-    let counts_init: Vec<u16> = puzzle.pieces.iter().map(|p| p.count).collect();
+    // --- resolve locked placements -------------------------------------------
+    let mut counts_init: Vec<u16> = puzzle.pieces.iter().map(|p| p.count).collect();
+    let mut occupied_init = BitSet::new(n);
+    let mut locked_masks: Vec<BitSet> = Vec::with_capacity(locked.len());
+
+    for request in locked {
+        let Some(piece) = puzzle.pieces.get(request.piece_index) else {
+            return Err(format!("locked piece index {} is out of range", request.piece_index));
+        };
+        let mut target = BitSet::new(n);
+        for &cell in &request.cells {
+            if cell >= n as u32 || !puzzle.board.cells[cell as usize] {
+                return Err("a locked placement covers a non-playable cell".to_string());
+            }
+            target.set(cell as usize);
+        }
+        let matches = placements.iter().any(|placement| {
+            placement.piece as usize == request.piece_index && placement.mask == target
+        });
+        if !matches {
+            return Err(format!(
+                "locked placement does not match an orientation of piece {}",
+                piece.id
+            ));
+        }
+        if locked_masks.iter().any(|mask| mask.intersects(&target)) {
+            return Err("locked placements overlap each other".to_string());
+        }
+        if counts_init[request.piece_index] == 0 {
+            return Err(format!("piece {} has no remaining copy to lock", piece.id));
+        }
+        counts_init[request.piece_index] -= 1;
+        occupied_init.or_assign(&target);
+        locked_masks.push(target);
+    }
+
     let remaining_cells_init: u32 = counts_init
         .iter()
         .zip(areas.iter())
@@ -570,6 +636,7 @@ pub fn solve(puzzle: &Puzzle, opts: &SolveOptions) -> SolveResult {
         all_use: puzzle.all_use,
         syms: symmetries,
         opts: opts.clone(),
+        occupied_init,
     };
 
     // If a playable cell is not covered by any placement at all, no solution.
@@ -999,8 +1066,7 @@ puzzle:
     }
 
     #[test]
-    fn honors_the_solution_limit() {
-        let text = r###"
+    fn honors_the_solution_limit() {        let text = r###"
 puzzle:
   board_shape: "rectangle{4,3}"
   can_rotate: true
@@ -1016,5 +1082,70 @@ puzzle:
         let (result, _) = solve_text(text, options);
         assert_eq!(result.solutions.len(), 1);
         assert!(result.stats.truncated);
+    }
+
+    #[test]
+    fn locked_placement_keeps_a_solvable_puzzle_solvable() {
+        let text = r###"
+puzzle:
+  board_shape: "rectangle{2,2}"
+  can_rotate: true
+  pieces:
+    - id: a
+      shape: "##"
+      count: 2
+"###;
+        let parsed = parse::parse_str(text).expect("puzzle should parse");
+        let locked = vec![LockedRequest {
+            piece_index: 0,
+            cells: vec![0, 1],
+        }];
+        let result = solve_with_locked(&parsed.puzzle, &locked, &SolveOptions::default())
+            .expect("locked placement should be accepted");
+        assert!(!result.solutions.is_empty());
+    }
+
+    #[test]
+    fn locked_placement_outside_the_board_is_rejected() {
+        let text = r###"
+puzzle:
+  board_shape: "rectangle{2,2}"
+  pieces:
+    - id: a
+      shape: "##"
+      count: 2
+"###;
+        let parsed = parse::parse_str(text).expect("puzzle should parse");
+        let locked = vec![LockedRequest {
+            piece_index: 0,
+            cells: vec![99],
+        }];
+        let result = solve_with_locked(&parsed.puzzle, &locked, &SolveOptions::default());
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn overlapping_locked_placements_are_rejected() {
+        let text = r###"
+puzzle:
+  board_shape: "rectangle{2,2}"
+  pieces:
+    - id: a
+      shape: "##"
+      count: 2
+"###;
+        let parsed = parse::parse_str(text).expect("puzzle should parse");
+        let locked = vec![
+            LockedRequest {
+                piece_index: 0,
+                cells: vec![0, 1],
+            },
+            LockedRequest {
+                piece_index: 0,
+                cells: vec![1, 3],
+            },
+        ];
+        let result = solve_with_locked(&parsed.puzzle, &locked, &SolveOptions::default());
+        assert!(result.is_err());
     }
 }
